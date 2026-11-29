@@ -1,0 +1,137 @@
+openapi: 3.0.3
+info:
+  title: API Peminjaman Buku
+  version: 1.0.0
+  description: Semua endpoint wajib memakai Bearer token.
+servers:
+  - url: http://localhost:8001/api
+security:
+  - bearerAuth: []
+
+paths:
+  /peminjaman:
+    get:
+      summary: Daftar pinjaman milik user yang login
+      responses:
+        '200':
+          description: Daftar pinjaman milik sendiri
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Peminjaman'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+    post:
+      summary: Pinjam satu buku
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [buku_id]
+              properties:
+                buku_id:
+                  type: integer
+                  example: 3
+      responses:
+        '201':
+          description: Pinjaman dibuat. Stok berkurang 1, jatuh_tempo = hari ini + 7 hari.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Buku dipinjam
+                  data:
+                    $ref: '#/components/schemas/Peminjaman'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          description: >
+            Ditolak. Penyebab: buku_id tidak ada, stok 0, sudah 3 pinjaman aktif,
+            atau buku yang sama masih dipinjam.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+
+  /peminjaman/{id}/kembali:
+    patch:
+      summary: Kembalikan buku
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Dikembalikan. Stok bertambah 1, dikembalikan_pada terisi.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Buku dikembalikan
+                  data:
+                    $ref: '#/components/schemas/Peminjaman'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Pinjaman milik user lain.
+        '404':
+          description: Pinjaman tidak ditemukan.
+        '422':
+          description: Pinjaman sudah dikembalikan sebelumnya.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  responses:
+    Unauthenticated:
+      description: Token tidak ada atau tidak valid.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+                example: Unauthenticated.
+  schemas:
+    Peminjaman:
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        user_id: { type: integer, example: 1 }
+        buku_id: { type: integer, example: 3 }
+        dipinjam_pada: { type: string, format: date-time }
+        jatuh_tempo: { type: string, format: date, example: '2026-12-06' }
+        dikembalikan_pada: { type: string, format: date-time, nullable: true }
+    ValidationError:
+      type: object
+      properties:
+        message:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
