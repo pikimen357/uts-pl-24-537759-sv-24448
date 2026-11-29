@@ -76,10 +76,10 @@ onMounted(load)
 
 <template>
   <div class="container">
-    <div class="header">
-      <h1>Manajemen Buku</h1>
-      <button class="secondary" @click="logout">Logout</button>
-    </div>
+      <div>
+        <RouterLink to="/peminjaman" style="margin-right: 1rem">Peminjaman</RouterLink>
+        <button class="secondary" @click="logout">Logout</button>
+      </div>
 
     <p v-if="message">{{ message }}</p>
 
