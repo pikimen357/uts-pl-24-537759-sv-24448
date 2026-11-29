@@ -20,8 +20,9 @@ class Peminjaman extends Model
     {
         return [
             'dipinjam_pada' => 'datetime',
-            'jatuh_tempo' => 'date',
+            'jatuh_tempo' => 'date:Y-m-d',
             'dikembalikan_pada' => 'datetime',
+
         ];
     }
 
