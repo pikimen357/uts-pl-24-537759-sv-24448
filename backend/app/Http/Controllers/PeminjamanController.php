@@ -70,4 +70,57 @@ class PeminjamanController extends Controller
 
         return response()->json(['message' => 'Buku dipinjam', 'data' => $peminjaman], 201);
     }
+
+        public function index(Request $request)
+    {
+        $data = Peminjaman::where('user_id', $request->user()->id)
+            ->latest('dipinjam_pada')
+            ->get();
+
+        return response()->json(['data' => $data]);
+    }
+
+    public function kembali(Request $request, Peminjaman $peminjaman)
+    {
+        $userId = $request->user()->id;
+
+        // 403 dicek lebih dulu daripada 422, supaya user lain tidak bisa
+        // mengintip status pinjaman yang bukan miliknya.
+        if ((int) $peminjaman->user_id !== (int) $userId) {
+            Log::warning('Pengembalian ditolak: bukan peminjam', [
+                'actor' => 'user:' . $userId,
+                'action' => 'peminjaman.kembali',
+                'reason' => 'bukan_pemilik',
+                'peminjaman_id' => $peminjaman->id,
+            ]);
+
+            abort(403, 'Pinjaman ini bukan milikmu.');
+        }
+
+        $hasil = DB::transaction(function () use ($peminjaman) {
+            // Kunci baris pinjaman: dua request pengembalian bersamaan
+            // tidak boleh sama-sama menambah stok.
+            $p = Peminjaman::whereKey($peminjaman->id)->lockForUpdate()->first();
+
+            if ($p->dikembalikan_pada !== null) {
+                throw ValidationException::withMessages([
+                    'peminjaman' => 'Buku ini sudah dikembalikan.',
+                ]);
+            }
+
+            Buku::whereKey($p->buku_id)->lockForUpdate()->first()->increment('stok');
+            $p->update(['dikembalikan_pada' => now()]);
+
+            return $p;
+        });
+
+        Log::info('Buku dikembalikan', [
+            'actor' => 'user:' . $userId,
+            'action' => 'peminjaman.kembali',
+            'reason' => 'permintaan_pengguna',
+            'peminjaman_id' => $hasil->id,
+        ]);
+
+        return response()->json(['message' => 'Buku dikembalikan', 'data' => $hasil]);
+    }
 }
